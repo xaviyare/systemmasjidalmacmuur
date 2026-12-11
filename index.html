@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MASJID AL MACMUUR  – Login</title><link rel="stylesheet" href="style.css"></head>
+<body data-page="login"><main class="login">
+<section class="brand"><h1 id="bn">MASJID AL MACMUUR SYSTEM</h1><p>MASJID AL MACMUUR SYSTEM for students, parents, teachers, staff, finance and administration.</p></section>
+<form id="f" novalidate><h2>Sign in</h2>
+<div class="roles" role="radiogroup" aria-label="Choose your section">
+<label><input type="radio" name="role" value="Students"><span>Students' section</span></label>
+<label><input type="radio" name="role" value="Parents"><span>Parents' section</span></label>
+<label><input type="radio" name="role" value="Administrator"><span>Administrator's section</span></label>
+<label><input type="radio" name="role" value="Finance"><span>Finance section</span></label>
+<label><input type="radio" name="role" value="Teachers"><span>Teachers' section</span></label>
+<label><input type="radio" name="role" value="Staff"><span>Staff section</span></label></div>
+<div class="field"><label for="u">Username (student ID, parent phone, or your username)</label><input id="u" autocomplete="username"></div>
+<div class="field"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password"></div>
+<p class="msg" id="msg" role="alert"></p>
+<button class="btn" style="width:100%">Sign in</button>
+<p class="hint">There are no default accounts. Administrator and Finance create their login the first time they sign in. Students, parents, teachers and staff receive theirs from the Administrator.</p>
+</form></main><script>
+const K=k=>'gs_'+k,load=(k,d=[])=>{try{return JSON.parse(localStorage.getItem(K(k)))||d}catch(e){return d}},save=(k,v)=>localStorage.setItem(K(k),JSON.stringify(v));
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+(()=>{
+const n=load('school','');if(n){$('#bn').textContent=n;document.title=n+' – Login'}
+$('#f').onsubmit=e=>{e.preventDefault();
+ const r=($('input[name=role]:checked')||{}).value,m=$('#msg'),u=$('#u').value.trim(),p=$('#p').value;
+ if(!r){m.textContent='Choose your section first.';return}
+ if(!u||!p){m.textContent='Enter a username and password.';return}
+ let name=u;
+ if(r==='Administrator'||r==='Finance'){const acc=load('acc',{});
+  if(!acc[r]){acc[r]={u,p};save('acc',acc)}else if(acc[r].u!==u||acc[r].p!==p){m.textContent='Wrong username or password.';return}}
+ else{const st=load('students'),tf={
+  Students:()=>st.find(x=>x.code===u.toUpperCase()&&x.pass===p),
+  Parents:()=>st.find(x=>x.phone===u&&x.ppass===p),
+  Teachers:()=>load('teachers').find(x=>x.user===u&&x.pass===p),
+  Staff:()=>load('staff').find(x=>x.user===u&&x.pass===p)},rec=tf[r]();
+  if(!rec){m.textContent='Wrong login. The Administrator creates accounts for this section.';return}
+  name=r==='Parents'?rec.parent:rec.name}
+ save('sess',{role:r,u:r==='Students'?u.toUpperCase():u,name});location.href='dashboard.html'}
+})();
+</script></body></html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MASJID AL MACMUUR  – Dashboard</title><link rel="stylesheet" href="style.css"></head>
+<body data-page="dash"><div class="app">
+<aside class="side"><h1 id="sn">MASJID AL MACMUUR SYSTEM</h1><nav class="nav" id="nav"></nav></aside>
+<main class="main"><div class="top"><h2 id="title"></h2><div><span class="who" id="who"></span> <button class="btn blue sm" id="out">Log out</button></div></div>
+<div id="view"></div></main></div><script>
+const K=k=>'gs_'+k,load=(k,d=[])=>{try{return JSON.parse(localStorage.getItem(K(k)))||d}catch(e){return d}},save=(k,v)=>localStorage.setItem(K(k),JSON.stringify(v));
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const L={home:'Dashboard',students:'Students',teachers:'Teachers',staff:'Staff',fees:'Fees',attendance:'Attendance',exams:'Exams',exercises:'Exercises',settings:'Settings'};
+const ACCESS={Administrator:Object.keys(L),Finance:['home','fees','settings'],Teachers:['home','attendance','exercises','settings'],Staff:['exams','settings'],Students:['home','attendance','exams','exercises','settings'],Parents:['home','attendance','fees','settings']};
+
+(()=>{
+const s=load('sess',null);if(!s){location.href='login.html';return}
+const R=s.role,admin=R==='Administrator',canFee=admin||R==='Finance',canMark=admin||R==='Teachers';
+const name=()=>load('school',''),today=()=>new Date().toISOString().slice(0,10);
+const mine=()=>load('students').filter(x=>R==='Students'?x.code===s.u:R==='Parents'?x.phone===s.u:true);
+const sum=a=>a.reduce((t,x)=>t+x.fee,0),cnt=(o,v)=>Object.values(o).filter(x=>x===v).length,money=n=>'$'+n.toFixed(2);
+const tag=(t,g)=>`<span class="tag ${g?'g':'r'}">${t}</span>`;
+const tb=(h,b)=>`<div class="box wrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${b||`<tr><td class="empty" colspan="${h.length}">Nothing here yet.</td></tr>`}</tbody></table></div>`;
+const stats=a=>`<div class="stats">${a.map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+const fld=(n,l,t='text',x='')=>`<div><label>${l}</label><input name="${n}" type="${t}" ${x} required></div>`;
+const gen=`<div><label>Gender</label><select name="gender" required><option value="">Select</option><option>Male</option><option>Female</option></select></div>`;
+const photo=`<div><label>Photo</label><input name="photo" type="file" accept="image/*"></div>`;
+const av=x=>x.photo?`<img class="av" src="${esc(x.photo)}" alt="">`:'<span class="av"></span>';
+const frm=(k,f,b)=>`<form class="box form" data-k="${k}">${f}<button class="btn">${b}</button></form>`;
+const del=(k,id)=>`<button class="btn red sm" data-del="${k}:${id}">Delete</button>`;
+const feeTag=x=>tag(x.paid?'Paid':'Unpaid',x.paid);
+let page,day='';
+const people=(k,extra,lab)=>frm(k,fld('name','Name')+fld('age','Age','number','min="18" max="80"')+gen+fld(extra[0],extra[1])+fld('user','Username')+fld('pass','Password','password'),'Enroll '+lab)+
+ tb(['Name','Age','Gender',extra[1],'Username',''],load(k).map(x=>`<tr><td>${esc(x.name)}</td><td>${x.age}</td><td>${x.gender}</td><td>${esc(x[extra[0]])}</td><td>${esc(x.user)}</td><td>${del(k,x.id)}</td></tr>`).join(''));
+const V={
+home(){const st=load('students'),att=load('att',{}),paid=st.filter(x=>x.paid),due=st.filter(x=>!x.paid),t=att[today()]||{};
+ if(R==='Parents')return stats([['Children enrolled',mine().length]]);
+ if(R==='Students'){const m=Object.values(att).map(d=>d[s.u]).filter(Boolean),me=mine()[0];return (me?`<div class="box" style="display:flex;gap:1rem;align-items:center">${av(me)}<b>${esc(me.name)}</b></div>`:'')+stats([['Days present',m.filter(v=>v==='P').length],['Days absent',m.filter(v=>v==='A').length],['Exams recorded',load('exams').filter(e=>e.sid===s.u).length],['Exercises',load('ex').length]])}
+ if(R==='Finance')return stats([['Fees collected',money(sum(paid))],['Outstanding',money(sum(due))],['Students paid',paid.length],['Students unpaid',due.length]]);
+ if(R==='Teachers')return stats([['Students',st.length],['Present today',cnt(t,'P')],['Exercises sent',load('ex').length],['Submissions',load('subs').length]]);
+ return stats([['Students',st.length],['Teachers',load('teachers').length],['Staff',load('staff').length],['Fees collected',money(sum(paid))],['Fees outstanding',money(sum(due))],['Present today',cnt(t,'P')]])},
+students(){return frm('students',fld('name','Name')+fld('age','Age','number','min="3" max="30"')+gen+fld('parent','Parent name')+fld('phone','Parent phone','tel')+fld('fee','Fee ($)','number','min="0" step="0.01"')+photo+fld('pass','Student password','password')+fld('ppass','Parent password','password'),'Enroll student')+
+ '<p class="hint">Students sign in with the ID shown below. Parents sign in with their phone number.</p>'+
+ tb(['Photo','ID','Name','Age','Gender','Parent','Parent phone','Fee','Fees',''],load('students').map(x=>`<tr><td>${av(x)}</td><td>${x.code}</td><td>${esc(x.name)}</td><td>${x.age}</td><td>${x.gender}</td><td>${esc(x.parent)}</td><td>${esc(x.phone)}</td><td>${money(x.fee)}</td><td>${feeTag(x)}</td><td>${del('students',x.id)}</td></tr>`).join(''))},
+teachers(){return people('teachers',['subject','Subject'],'teacher')},
+staff(){return people('staff',['role','Role'],'staff')},
+fees(){const m=mine(),sel=x=>`<select data-fee="${x.id}"><option value="0"${x.paid?'':' selected'}>Unpaid</option><option value="1"${x.paid?' selected':''}>Paid</option></select>`;
+ if(R==='Parents')return tb(['Child','Fees'],m.map(x=>`<tr><td>${esc(x.name)}</td><td>${feeTag(x)}</td></tr>`).join(''));
+ return stats([['Collected',money(sum(m.filter(x=>x.paid)))],['Outstanding',money(sum(m.filter(x=>!x.paid)))]])+tb(['Student','Parent','Fee','Status'],m.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.parent)}</td><td>${money(x.fee)}</td><td>${canFee?sel(x):feeTag(x)}</td></tr>`).join(''))},
+attendance(){const st=mine(),all=load('att',{}),st2=v=>tag(v==='P'?'Present':'Absent',v==='P');
+ if(canMark){const a=all[day]||{};return `<div class="box"><label for="ad">Date</label><input type="date" id="ad" value="${day}" style="max-width:200px"></div>`+(!day?'<div class="box">Choose a date to take attendance.</div>':tb(['Student','Status','Mark'],st.map(x=>`<tr><td>${esc(x.name)}</td><td>${a[x.id]?st2(a[x.id]):'Not marked'}</td><td><button class="btn sm" data-att="${x.id}:P">Present</button> <button class="btn red sm" data-att="${x.id}:A">Absent</button></td></tr>`).join('')))}
+ return tb(['Date','Student','Status'],Object.keys(all).sort().reverse().flatMap(d=>st.filter(x=>all[d][x.id]).map(x=>`<tr><td>${d}</td><td>${esc(x.name)}</td><td>${st2(all[d][x.id])}</td></tr>`)).join(''))},
+exams(){const st=load('students'),ex=load('exams').filter(e=>R!=='Students'||e.sid===s.u),nm=id=>esc((st.find(x=>x.id===id)||{}).name||'');
+ const f=R==='Staff'?frm('exams',`<div><label>Student</label><select name="sid" required><option value="">Select</option>${st.map(x=>`<option value="${x.id}">${x.code} – ${esc(x.name)}</option>`).join('')}</select></div>`+fld('exam','Exam name')+fld('subject','Subject')+fld('mark','Mark (0–100)','number','min="0" max="100"'),'Submit result'):'';
+ return f+tb(R==='Students'?['Exam','Subject','Mark']:['Student','Exam','Subject','Mark'],ex.map(e=>`<tr>${R==='Students'?'':`<td>${nm(e.sid)}</td>`}<td>${esc(e.exam)}</td><td>${esc(e.subject)}</td><td>${e.mark}</td></tr>`).join(''))},
+exercises(){const st=load('students'),subs=load('subs');
+ const f=R==='Teachers'?frm('ex',fld('title','Title')+fld('subject','Subject')+`<div style="grid-column:1/-1"><label>Instructions</label><textarea name="text" required></textarea></div>`,'Send to students'):'';
+ return f+(load('ex').slice().reverse().map(e=>{const my=subs.filter(x=>x.ex===e.id);let b;
+  if(R==='Students'){const m=my.find(x=>x.sid===s.u);b=m?`<p class="sub">Your answer: ${esc(m.text)}</p>`:`<form data-k="sub" data-ex="${e.id}"><textarea name="text" placeholder="Write your answer" required></textarea><button class="btn sm">Submit work</button></form>`}
+  else b=`<p><b>${my.length} submission(s)</b></p>`+my.map(m=>`<p class="sub"><b>${esc((st.find(x=>x.id===m.sid)||{}).name||'')}:</b> ${esc(m.text)}</p>`).join('');
+  return `<div class="box"><h3>${esc(e.title)}</h3><p class="hint">${esc(e.subject)} · ${e.date} · ${esc(e.by)}</p><p>${esc(e.text)}</p>${b}</div>`}).join('')||'<div class="box">No exercises yet.</div>')},
+settings(){return `<div class="box set">${admin?`<div class="field"><label for="sname">School name (optional)</label><input id="sname" value="${esc(name())}"></div><button class="btn" id="ssave">Save name</button><hr><button class="btn red" id="wipe">Delete all data</button><hr>`:''}<div class="field"><label for="np">New password</label><input id="np" type="password"></div><button class="btn blue" id="psave">Change password</button><p class="hint" id="smsg" role="status"></p></div>`}};
+const nav=ACCESS[R],head=()=>{const n=name()||'School Management';$('#sn').textContent=n;document.title=n+' – Dashboard'};
+$('#nav').innerHTML=nav.map(k=>`<a tabindex="0" data-s="${k}">${L[k]}</a>`).join('');
+$('#who').textContent=s.name+' ('+R+')';
+const show=p=>{page=p;$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===p));$('#title').textContent=L[p];$('#view').innerHTML=V[p]()};
+$('#nav').onclick=e=>{const a=e.target.closest('a');if(a)show(a.dataset.s)};
+$('#nav').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.s)show(e.target.dataset.s)};
+document.addEventListener('submit',e=>{const f=e.target,k=f.dataset.k;if(!k)return;e.preventDefault();
+ const o=Object.fromEntries(new FormData(f));for(const x in o)if(typeof o[x]==='string')o[x]=o[x].trim();
+ if(k==='students'){const file=o.photo;delete o.photo;
+  const fin=img=>{const a=load(k);o.code='GS-'+String(Math.max(0,...a.map(x=>+x.code.slice(3)))+1).padStart(3,'0');o.id=o.code;o.age=+o.age;o.fee=+o.fee;o.paid=false;o.photo=img;a.push(o);save(k,a);show(page)};
+  if(file&&file.size){const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onerror=()=>fin('');im.onload=()=>{const z=Math.min(1,150/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);fin(c.toDataURL('image/jpeg',.7))};im.src=rd.result};rd.readAsDataURL(file)}else fin('');
+  return}
+ else if(k==='teachers'||k==='staff'){const a=load(k);if(a.some(x=>x.user===o.user)){alert('That username is already taken.');return}o.id=uid();o.age=+o.age;a.push(o);save(k,a)}
+ else if(k==='exams'){o.mark=+o.mark;o.id=uid();const a=load(k);a.push(o);save(k,a)}
+ else if(k==='ex'){o.id=uid();o.by=s.name;o.date=today();const a=load(k);a.push(o);save(k,a)}
+ else if(k==='sub'){const a=load('subs');a.push({id:uid(),ex:f.dataset.ex,sid:s.u,text:o.text});save('subs',a)}
+ show(page)});
+document.addEventListener('click',e=>{const t=e.target,d=t.closest('[data-del]'),a=t.closest('[data-att]');
+ if(d){const[k,id]=d.dataset.del.split(':');save(k,load(k).filter(x=>x.id!==id));show(page)}
+ if(a){const[id,v]=a.dataset.att.split(':'),all=load('att',{});(all[day]=all[day]||{})[id]=v;save('att',all);show(page)}
+ if(t.id==='wipe'&&confirm('Delete every record and account, including yours? This cannot be undone.')){Object.keys(localStorage).filter(k=>k.startsWith('gs_')).forEach(k=>localStorage.removeItem(k));location.href='login.html';return}
+ if(t.id==='ssave'){save('school',$('#sname').value.trim());head();$('#smsg').textContent='School name saved.'}
+ if(t.id==='psave'){const v=$('#np').value,m=$('#smsg');if(!v){m.textContent='Enter a new password.';return}
+  if(admin||R==='Finance'){const acc=load('acc',{});acc[R].p=v;save('acc',acc)}
+  else{const k=R==='Students'||R==='Parents'?'students':R.toLowerCase();
+   save(k,load(k).map(x=>(R==='Students'?x.code===s.u:R==='Parents'?x.phone===s.u:x.user===s.u)?{...x,[R==='Parents'?'ppass':'pass']:v}:x))}
+  $('#np').value='';m.textContent='Password changed.'}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.fee){save('students',load('students').map(x=>x.id===t.dataset.fee?{...x,paid:t.value==='1'}:x));show(page)}
+ if(t.id==='ad'){day=t.value;show(page)}});
+$('#out').onclick=()=>{localStorage.removeItem(K('sess'));location.href='login.html'};
+head();$('#title').textContent='Welcome';$('#view').innerHTML='<div class="box">Choose a section from the menu.</div>';
+})();
+</script></body></html>
